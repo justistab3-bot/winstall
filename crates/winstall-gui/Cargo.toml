@@ -1,0 +1,23 @@
+[package]
+name = "winstall-gui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Winstall pure Rust native desktop GUI (eframe/egui)"
+
+[[bin]]
+name = "winstall"
+path = "src/main.rs"
+
+[dependencies]
+winstall-core = { path = "../winstall-core" }
+eframe.workspace = true
+image.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+rfd = { version = "0.15", default-features = false }
+
+[target.'cfg(not(windows))'.dependencies]
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "async-std"] }
