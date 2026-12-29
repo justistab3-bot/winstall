@@ -1,0 +1,164 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "要发布的标签名（例如 v2.0.0）"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: Test Workspace
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Run cargo test
+        run: cargo test --workspace
+
+  build:
+    name: Build (${{ matrix.target_label }})
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target_label: windows-x64
+          - os: ubuntu-latest
+            target_label: linux-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Resolve version tag
+        id: ver
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          VERSION="${TAG#v}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Build release binaries
+        run: cargo build --release --workspace
+
+      - name: Package Windows artifacts
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.ver.outputs.version }}"
+          New-Item -ItemType Directory -Force -Path dist/stage | Out-Null
+          Copy-Item target/release/winstall.exe "dist/Winstall-$ver-windows-x64-portable.exe"
+          Copy-Item target/release/winstall.exe dist/stage/
+          Copy-Item target/release/winstall-cli.exe dist/stage/
+          Copy-Item LICENSE, README.md dist/stage/
+          Compress-Archive -Path dist/stage/* -DestinationPath "dist/Winstall-$ver-windows-x64.zip" -Force
+          Remove-Item -Recurse -Force dist/stage
+
+      - name: Package Linux artifacts
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          VER="${{ steps.ver.outputs.version }}"
+          mkdir -p dist/stage
+          cp target/release/winstall target/release/winstall-cli LICENSE README.md dist/stage/
+          tar -czf "dist/Winstall-${VER}-linux-x64.tar.gz" -C dist/stage .
+          rm -rf dist/stage
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.target_label }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS
+        shell: bash
+        run: |
+          cd artifacts
+          sha256sum Winstall-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Publish Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          VERSION="${TAG#v}"
+
+          cat <<EOF > release-notes.md
+          ## Winstall ${TAG} — 纯 Rust 极速重写
+
+          彻底移除 Electron / Node.js / Chromium 运行时，**100% 纯 Rust** 重写全部核心引擎、GPU 加速原生桌面界面（\`eframe\`/\`egui\`）与命令行工具（\`winstall-cli\`）。
+
+          ### 下载说明
+
+          | 文件 | 说明 |
+          |---|---|
+          | **Winstall-${VERSION}-windows-x64-portable.exe** | **Windows 推荐**：免安装单文件桌面端，双击即用 |
+          | **Winstall-${VERSION}-windows-x64.zip** | Windows 完整包（含 \`winstall.exe\` 桌面端 + \`winstall-cli.exe\` 命令行） |
+          | **Winstall-${VERSION}-linux-x64.tar.gz** | Linux x64 完整包（含 \`winstall\` 桌面端 + \`winstall-cli\` 命令行） |
+          | **SHA256SUMS.txt** | 发布包 SHA-256 校验值 |
+
+          > 若本机未安装 Android SDK，可将官方 \`platform-tools\` 放至可执行文件同级 \`platform-tools/\` 目录；已安装 SDK 或已配置 PATH 时程序会自动探测。
+
+          ### 主要更新与 Bug 修复
+
+          - **全新极速原生界面**：高对比度深浅双色主题，虚拟滚动应用列表、全窗口拖放、实时字节进度与速率（MB/s）、可折叠分包清单与 ADB 诊断抽屉。
+          - **安装流水线修复**：修复关闭 \`rootInstall\` 后残留 \`rootForceUninstall\` 误删用户数据；修复分包签名冲突强卸后复用已销毁 session ID 必败（改为重建会话）；修复包名 shell 注入与 \`asRoot\` 引号转义；分包推送新增实时字节轮询；尊重 \`replace\` 与 \`autoCleanup\`；\`ls -l\` 兼容 2/3 字段日期格式。
+          - **APK / ZIP / AXML / ARSC / 矢量图标修复**：修复 ZIP \`extractWithDescriptor\` 二次解压、0 字节条目与 EOCD 注释误判；修复 AGP 8+ \`resources.arsc\` 紧凑条目（\`ENTRY_FLAG_COMPACT\`）解码、32 位偏移误杀 \`0xFFFF\` 与空字符串转 0；修复 AXML 截断 64 位 \`versionCodeMajor\`、丢失 \`TYPE_DIMENSION\`/\`TYPE_FRACTION\` 与命名空间属性覆盖；修复矢量图标透明色变黑块、开放路径强行闭合描边与 SVG 紧凑弧标志解析。
+          - **分包 / 兼容性 / ADB / 应用管理修复**：全链路支持 \`.apkm\`；修复 BCP-47 语言分包（如 \`b+zh+Hans\`）与 2 字母功能模块误判；修复 \`connecting\` / 未 \`enriched\` 状态闪烁；跨平台端口占用检测；字节级 UTF-8 缓冲；修复 \`df\` 折行解析、多行 \`Failure\` 与 \`monkey\` 启动误判；刷新保留已解析的应用名与图标。
+
+          ---
+
+          MIT License · 纯本地运行，不联网、不上传任何数据
+          EOF
+
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" artifacts/* --clobber
+            gh release edit "${TAG}" --notes-file release-notes.md
+          else
+            gh release create "${TAG}" \
+              --title "Winstall ${TAG} — 纯 Rust 极速重写" \
+              --notes-file release-notes.md \
+              artifacts/*
+          fi
