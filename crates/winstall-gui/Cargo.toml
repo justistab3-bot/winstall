@@ -9,6 +9,9 @@ description = "Winstall pure Rust native desktop GUI (eframe/egui)"
 name = "winstall"
 path = "src/main.rs"
 
+[features]
+capture = []
+
 [dependencies]
 winstall-core = { path = "../winstall-core" }
 eframe.workspace = true

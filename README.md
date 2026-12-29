@@ -4,6 +4,17 @@
 
 基于 **100% 纯 Rust（`winstall-core` + `eframe`/`egui` GPU 加速原生界面 + `winstall-cli`）**，彻底移除 Electron / Node.js / Chromium 依赖，零联网、瞬时启动、单文件运行。
 
+![深色主界面与分包兼容性预检](screenshots/01-dark-main.png)
+
+<p align="center">
+  <img src="screenshots/02-light-compat.png" width="49%" alt="浅色主题与 32/64 位架构拦截" />
+  <img src="screenshots/03-installing-logs.png" width="49%" alt="实时字节进度与 ADB 诊断日志" />
+</p>
+
+<p align="center">
+  <img src="screenshots/04-app-manager.png" width="75%" alt="虚拟滚动应用管理" />
+</p>
+
 ---
 
 ## 核心特性

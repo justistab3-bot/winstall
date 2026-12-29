@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(feature = "capture")]
+mod capture;
 mod theme;
 
 use std::collections::{HashMap, HashSet};
@@ -144,6 +146,9 @@ struct WinstallApp {
 
     // Toast
     toast: Option<Toast>,
+
+    #[cfg(feature = "capture")]
+    capture: Option<capture::CaptureDriver>,
 }
 
 impl WinstallApp {
@@ -157,11 +162,18 @@ impl WinstallApp {
         let (tx, rx) = mpsc::channel();
         let egui_ctx = cc.egui_ctx.clone();
 
+        #[cfg(feature = "capture")]
+        let capture_drv = capture::CaptureDriver::from_env();
+        #[cfg(feature = "capture")]
+        let is_capturing = capture_drv.is_some();
+        #[cfg(not(feature = "capture"))]
+        let is_capturing = false;
+
         let adb = Arc::new(AdbManager::new());
         adb.set_adb_path_override(settings.adb_path_override.clone());
         adb.set_detect_root_on_enrich(settings.root_install);
 
-        {
+        if !is_capturing {
             let tx_ev = tx.clone();
             let ctx_ev = egui_ctx.clone();
             adb.set_listener(move |ev| {
@@ -172,10 +184,8 @@ impl WinstallApp {
                 let _ = tx_ev.send(msg);
                 ctx_ev.request_repaint();
             });
-        }
 
-        // 后台非阻塞初始化 ADB（首屏秒开）
-        {
+            // 后台非阻塞初始化 ADB（首屏秒开）
             let adb_init = Arc::clone(&adb);
             std::thread::spawn(move || {
                 if adb_init.ensure_server() {
@@ -221,9 +231,11 @@ impl WinstallApp {
             apps_filter: AppFilter::All,
             apps_query: String::new(),
             toast: None,
+            #[cfg(feature = "capture")]
+            capture: capture_drv,
         };
 
-        if !initial_files.is_empty() {
+        if !initial_files.is_empty() && !is_capturing {
             app.load_paths(initial_files);
         }
         app
@@ -1268,13 +1280,18 @@ impl WinstallApp {
                 for i in 0..self.apks.len() {
                     let selected = i == self.active_apk_idx;
                     let lbl = format!("{}. {}", i + 1, self.apks[i].display_title());
-                    let btn = egui::Button::new(
-                        RichText::new(lbl)
-                            .size(12.0)
-                            .color(if selected { p.accent_text } else { p.text }),
-                    )
-                    .fill(if selected { p.accent } else { p.surface_alt })
-                    .corner_radius(CornerRadius::same(99));
+                    let (bg, fg) = if selected {
+                        if self.installing {
+                            (p.accent_soft, p.accent)
+                        } else {
+                            (p.accent, p.accent_text)
+                        }
+                    } else {
+                        (p.surface_alt, p.text)
+                    };
+                    let btn = egui::Button::new(RichText::new(lbl).size(12.0).color(fg))
+                        .fill(bg)
+                        .corner_radius(CornerRadius::same(99));
                     if ui.add_enabled(!self.installing, btn).clicked() {
                         self.active_apk_idx = i;
                         self.compat_expanded = false;
@@ -2235,6 +2252,9 @@ impl WinstallApp {
 
 impl eframe::App for WinstallApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        #[cfg(feature = "capture")]
+        capture::tick_capture(self, ctx);
+
         self.drain_messages();
 
         // 处理全窗口文件拖放
@@ -2390,7 +2410,7 @@ fn main() -> eframe::Result<()> {
 
     let mut viewport = egui::ViewportBuilder::default()
         .with_title("Winstall")
-        .with_inner_size([980.0, 720.0])
+        .with_inner_size([980.0, 760.0])
         .with_min_inner_size([780.0, 560.0])
         .with_drag_and_drop(true);
     if let Some(icon) = load_window_icon() {
