@@ -11,7 +11,7 @@ default-members = [
 ]
 
 [workspace.package]
-version = "2.0.0"
+version = "2.1.0"
 edition = "2021"
 license = "MIT"
 
@@ -23,7 +23,6 @@ crc32fast = "1"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
 thiserror = "2"
 dirs = "6"
-eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }
 
 [profile.release]
 opt-level = 3

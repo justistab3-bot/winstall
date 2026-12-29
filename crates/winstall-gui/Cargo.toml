@@ -3,24 +3,26 @@ name = "winstall-gui"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Winstall pure Rust native desktop GUI (eframe/egui)"
+description = "Winstall — Tauri v2 + Miuix commercial desktop GUI backed by pure Rust winstall-core"
 
 [[bin]]
 name = "winstall"
 path = "src/main.rs"
 
 [features]
-capture = []
+# Embed ui/dist directly into the single-file executable by default.
+# Pass `--no-default-features` when developing against the live Vite dev server.
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
 
 [dependencies]
 winstall-core = { path = "../winstall-core" }
-eframe.workspace = true
-image.workspace = true
-serde.workspace = true
-serde_json.workspace = true
-
-[target.'cfg(windows)'.dependencies]
-rfd = { version = "0.15", default-features = false }
-
-[target.'cfg(not(windows))'.dependencies]
-rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "async-std"] }
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde = { workspace = true }
+serde_json = { workspace = true }
+image = { workspace = true }
+base64 = "0.22"

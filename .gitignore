@@ -5,3 +5,6 @@
 Thumbs.db
 resources/platform-tools/
 release/
+ui/node_modules/
+ui/dist/
+crates/winstall-gui/gen/

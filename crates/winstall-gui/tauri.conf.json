@@ -1,0 +1,40 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Winstall",
+  "version": "2.1.0",
+  "identifier": "com.winstall.desktop",
+  "build": {
+    "beforeDevCommand": "npm --prefix ../../ui run dev",
+    "devUrl": "http://127.0.0.1:1420",
+    "beforeBuildCommand": "npm --prefix ../../ui run build",
+    "frontendDist": "../../ui/dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Winstall",
+        "width": 450,
+        "height": 800,
+        "minWidth": 420,
+        "minHeight": 746,
+        "resizable": false,
+        "maximizable": false,
+        "decorations": false,
+        "center": true,
+        "dragDropEnabled": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "../../build/icon.png",
+      "../../build/icon.ico"
+    ]
+  }
+}

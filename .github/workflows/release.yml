@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "要发布的标签名（例如 v2.0.0）"
+        description: "要发布的标签名（例如 v2.1.0）"
         required: true
         type: string
 
@@ -23,8 +23,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install Linux WebKitGTK dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf libssl-dev
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Build UI bundle
+        run: |
+          npm --prefix ui ci
+          npm --prefix ui run build
+
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+
       - name: Run cargo test
         run: cargo test --workspace
 
@@ -43,8 +61,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux WebKitGTK dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf libssl-dev
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Build UI bundle
+        run: |
+          npm --prefix ui ci
+          npm --prefix ui run build
+
+      - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
 
       - name: Resolve version tag
@@ -126,27 +160,27 @@ jobs:
           VERSION="${TAG#v}"
 
           cat <<EOF > release-notes.md
-          ## Winstall ${TAG} — 纯 Rust 极速重写
+          ## Winstall ${TAG} — 全新 Miuix 9:16 视觉重塑
 
-          彻底移除 Electron / Node.js / Chromium 运行时，**100% 纯 Rust** 重写全部核心引擎、GPU 加速原生桌面界面（\`eframe\`/\`egui\`）与命令行工具（\`winstall-cli\`）。
+          基于 **Rust 高速核心（\`winstall-core\`）+ Tauri v2 + 官方 \`miuix-vue\` 组件库** 打造，全新 9:16 精致竖屏窗口、Xiaomi Folme 物理弹簧动效、浅色/深色双高级主题与全新应用图标。
 
-          ### 下载说明
+          ### 📥 下载说明
 
-          | 文件 | 说明 |
+          | 文件名 | 适用说明 |
           |---|---|
-          | **Winstall-${VERSION}-windows-x64-portable.exe** | **Windows 推荐**：免安装单文件桌面端，双击即用 |
+          | **Winstall-${VERSION}-windows-x64-portable.exe** | **Windows 10/11 推荐**：免安装单文件，下载后双击即用 |
           | **Winstall-${VERSION}-windows-x64.zip** | Windows 完整包（含 \`winstall.exe\` 桌面端 + \`winstall-cli.exe\` 命令行） |
           | **Winstall-${VERSION}-linux-x64.tar.gz** | Linux x64 完整包（含 \`winstall\` 桌面端 + \`winstall-cli\` 命令行） |
-          | **SHA256SUMS.txt** | 发布包 SHA-256 校验值 |
+          | **SHA256SUMS.txt** | 安装包 SHA-256 完整性校验值 |
 
-          > 若本机未安装 Android SDK，可将官方 \`platform-tools\` 放至可执行文件同级 \`platform-tools/\` 目录；已安装 SDK 或已配置 PATH 时程序会自动探测。
+          > 提示：若电脑未安装 Android SDK，可将 Google 官方 \`platform-tools\` 解压放至程序同级目录；已安装 SDK 或配置 PATH 时将自动识别。
 
-          ### 主要更新与 Bug 修复
+          ### ✨ 本次更新亮点
 
-          - **全新极速原生界面**：高对比度深浅双色主题，虚拟滚动应用列表、全窗口拖放、实时字节进度与速率（MB/s）、可折叠分包清单与 ADB 诊断抽屉。
-          - **安装流水线修复**：修复关闭 \`rootInstall\` 后残留 \`rootForceUninstall\` 误删用户数据；修复分包签名冲突强卸后复用已销毁 session ID 必败（改为重建会话）；修复包名 shell 注入与 \`asRoot\` 引号转义；分包推送新增实时字节轮询；尊重 \`replace\` 与 \`autoCleanup\`；\`ls -l\` 兼容 2/3 字段日期格式。
-          - **APK / ZIP / AXML / ARSC / 矢量图标修复**：修复 ZIP \`extractWithDescriptor\` 二次解压、0 字节条目与 EOCD 注释误判；修复 AGP 8+ \`resources.arsc\` 紧凑条目（\`ENTRY_FLAG_COMPACT\`）解码、32 位偏移误杀 \`0xFFFF\` 与空字符串转 0；修复 AXML 截断 64 位 \`versionCodeMajor\`、丢失 \`TYPE_DIMENSION\`/\`TYPE_FRACTION\` 与命名空间属性覆盖；修复矢量图标透明色变黑块、开放路径强行闭合描边与 SVG 紧凑弧标志解析。
-          - **分包 / 兼容性 / ADB / 应用管理修复**：全链路支持 \`.apkm\`；修复 BCP-47 语言分包（如 \`b+zh+Hans\`）与 2 字母功能模块误判；修复 \`connecting\` / 未 \`enriched\` 状态闪烁；跨平台端口占用检测；字节级 UTF-8 缓冲；修复 \`df\` 折行解析、多行 \`Failure\` 与 \`monkey\` 启动误判；刷新保留已解析的应用名与图标。
+          - **全新 Miuix 界面与 Folme 丝滑动效**：采用官方 \`miuix-vue\` + \`motion-v\` 重构全部页面，支持 9:16 竖屏精致布局、丝滑页面切换、原生抽屉与反馈提示。
+          - **高级双色主题**：默认提供「陶瓷白 + 皇家钴蓝」浅色外观，一键切换「黑曜钛灰 + 提亮宝石蓝」深色外观。
+          - **全新应用图标与 C 端体验优化**：替换全新桌面图标与顶栏 Logo，优化设备硬件信息、智能分包明细、四阶段实时安装进度与手机应用管理交互。
+          - **零依赖便携单文件**：前端资源直接内嵌至可执行文件，纯本地离线运行，无广告不联网。
 
           ---
 
@@ -158,7 +192,7 @@ jobs:
             gh release edit "${TAG}" --notes-file release-notes.md
           else
             gh release create "${TAG}" \
-              --title "Winstall ${TAG} — 纯 Rust 极速重写" \
+              --title "Winstall ${TAG} — 全新 Miuix 9:16 视觉重塑" \
               --notes-file release-notes.md \
               artifacts/*
           fi
