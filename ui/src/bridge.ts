@@ -534,7 +534,7 @@ export const backend = {
         theme: isDarkScene ? 'dark' : 'light',
       };
       return {
-        version: '2.1.1',
+        version: '2.1.2',
         settings,
         adb_status: DEMO_ADB_STATUS,
         devices: DEMO_DEVICES,

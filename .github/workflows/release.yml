@@ -160,7 +160,7 @@ jobs:
           VERSION="${TAG#v}"
 
           cat <<EOF > release-notes.md
-          ## Winstall ${TAG} — 修复 Windows 启动闪退
+          ## Winstall ${TAG} — 修复动画卡顿与启动自动发现 ADB
 
           基于 **Rust 高速核心（\`winstall-core\`）+ Tauri v2 + 官方 \`miuix-vue\` 组件库** 打造，9:16 精致竖屏窗口、Xiaomi Folme 物理弹簧动效、浅色/深色双主题与零依赖便携单文件。
 
@@ -177,8 +177,9 @@ jobs:
 
           ### 🐛 本次更新修复
 
-          - **修复 Windows 双击启动直接闪退（\`HRESULT 0x8007139F\`）**：启动初始化 Tauri / WebView2 之前自动清理当前进程继承的 \`WEBVIEW2_USER_DATA_FOLDER\`、\`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS\` 及指向无效目录的 \`WEBVIEW2_BROWSER_EXECUTABLE_FOLDER\`，避免被全局 WebView2 环境变量劫持到其他进程占用的用户数据目录。
-          - **新增 Windows 单元测试**：覆盖 WebView2 环境变量清理与合法 Fixed-Version Runtime 目录保留逻辑。
+          - **修复页面切换与过渡动画极慢**：将误用的 \`folmeSpring(damping, stiffness)\` 替换为 \`folmeSpringByResponse(damping, response)\`，并优化退场过渡，彻底解决原本 10+ 秒动画阻塞页面切换的问题。
+          - **修复启动时不会自动寻找 ADB**：窗口启动后在后台自动完成 ADB 定位、服务探活、设备列表刷新与实时监听（无需手动点击修复），并扩展常见 Windows ADB 路径探测；退出应用时自动终止 \`adb track-devices\` 防止子进程残留。
+          - **消除启动状态竞态**：前端改为先注册事件监听再拉取初始状态，确保启动阶段 ADB 状态与设备推送不会丢失。
 
           ---
 
@@ -190,7 +191,7 @@ jobs:
             gh release edit "${TAG}" --notes-file release-notes.md
           else
             gh release create "${TAG}" \
-              --title "Winstall ${TAG} — 修复 Windows 启动闪退" \
+              --title "Winstall ${TAG} — 修复动画卡顿与启动自动发现 ADB" \
               --notes-file release-notes.md \
               artifacts/*
           fi

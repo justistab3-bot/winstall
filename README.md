@@ -23,9 +23,9 @@
 
 | 适用系统 | 推荐下载文件 | 使用方式 |
 | :--- | :--- | :--- |
-| **Windows 10 / 11（推荐）** | `Winstall-2.1.1-windows-x64-portable.exe` | **免安装绿色版**，下载后双击直接打开 |
-| **Windows（含命令行工具）** | `Winstall-2.1.1-windows-x64.zip` | 解压后运行 `winstall.exe`（附带 `winstall-cli.exe`） |
-| **Linux x64** | `Winstall-2.1.1-linux-x64.tar.gz` | 解压后运行 `./winstall` |
+| **Windows 10 / 11（推荐）** | `Winstall-2.1.2-windows-x64-portable.exe` | **免安装绿色版**，下载后双击直接打开 |
+| **Windows（含命令行工具）** | `Winstall-2.1.2-windows-x64.zip` | 解压后运行 `winstall.exe`（附带 `winstall-cli.exe`） |
+| **Linux x64** | `Winstall-2.1.2-linux-x64.tar.gz` | 解压后运行 `./winstall` |
 
 > 💡 **运行环境说明**：Windows 10/11 系统已内置 WebView2 运行时，开箱即用。所有安装包均附带 `SHA256SUMS.txt` 可供校验文件完整性。
 
