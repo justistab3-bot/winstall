@@ -50,7 +50,7 @@ const demoScene = getDemoScene();
 const isDarkDemo =
   demoScene === 'dark-install' || demoScene === 'installing' || demoScene === 'logs';
 
-const version = ref('2.1.0');
+const version = ref('2.1.1');
 const settings = ref<AppSettings>({
   ...DEFAULT_SETTINGS,
   theme: isDarkDemo ? 'dark' : 'light',
