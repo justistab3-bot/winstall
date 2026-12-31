@@ -379,7 +379,7 @@ fn main() {
         initial_paths: Mutex::new(initial_paths),
     };
 
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(state)
         .setup(move |app| {
@@ -393,7 +393,14 @@ fn main() {
                     let _ = handle.emit("adb-status", status);
                 }
             });
-            adb_ref.start_tracking();
+            // Auto-locate ADB, start server, fetch initial devices, then begin live tracking
+            // in the background so window startup is never blocked.
+            std::thread::spawn(move || {
+                if adb_ref.ensure_server() {
+                    let _ = adb_ref.refresh_devices();
+                    adb_ref.start_tracking();
+                }
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -410,8 +417,14 @@ fn main() {
             resolve_app_detail,
             run_app_action,
         ])
-        .run(tauri::generate_context!())
-        .expect("failed to launch Winstall Tauri application");
+        .build(tauri::generate_context!())
+        .expect("failed to build Winstall Tauri application");
+
+    app.run(|app_handle, event| {
+        if let tauri::RunEvent::Exit = event {
+            app_handle.state::<BackendState>().adb.stop_tracking();
+        }
+    });
 }
 
 #[cfg(all(test, windows))]

@@ -8,7 +8,7 @@ import {
   MiuixInput,
   MiuixSmallTitle,
   MiuixSwitchPreference,
-  folmeSpring,
+  folmeSpringByResponse,
 } from 'miuix-vue';
 import { AnimatePresence, Motion } from 'motion-v';
 import { adbSourceLabel, type AdbStatus, type AppSettings } from '../types';
@@ -33,7 +33,7 @@ watch(
   },
 );
 
-const spring = folmeSpring(0.92, 0.34);
+const spring = folmeSpringByResponse(0.92, 0.24);
 
 function toggleRoot(val: boolean) {
   emit('update', 'root_install', val);

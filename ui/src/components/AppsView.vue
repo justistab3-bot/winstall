@@ -6,7 +6,7 @@ import {
   MiuixIconButton,
   MiuixSearchBar,
   MiuixTabRow,
-  folmeSpring,
+  folmeSpringByResponse,
 } from 'miuix-vue';
 import { AnimatePresence, Motion } from 'motion-v';
 import {
@@ -43,7 +43,7 @@ const filterIndex = ref(0);
 const expandedPkg = ref<string | null>(props.apps[0]?.package_name ?? null);
 const confirmState = ref<{ pkg: string; action: 'clearData' | 'uninstall' } | null>(null);
 
-const spring = folmeSpring(0.92, 0.34);
+const spring = folmeSpringByResponse(0.92, 0.24);
 
 const counts = computed(() => {
   let user = 0;
