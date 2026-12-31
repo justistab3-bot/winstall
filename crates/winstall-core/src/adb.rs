@@ -843,6 +843,7 @@ impl AdbManager {
         // 1) 同目录或相邻 resources/platform-tools
         if let Ok(exe) = std::env::current_exe() {
             if let Some(dir) = exe.parent() {
+                push(dir.join(ADB_EXE), AdbSource::Bundled);
                 push(dir.join("platform-tools").join(ADB_EXE), AdbSource::Bundled);
                 push(
                     dir.join("resources").join("platform-tools").join(ADB_EXE),
@@ -851,6 +852,8 @@ impl AdbManager {
             }
         }
         if let Ok(cwd) = std::env::current_dir() {
+            push(cwd.join(ADB_EXE), AdbSource::Bundled);
+            push(cwd.join("platform-tools").join(ADB_EXE), AdbSource::Bundled);
             push(
                 cwd.join("resources").join("platform-tools").join(ADB_EXE),
                 AdbSource::Bundled,
@@ -863,6 +866,14 @@ impl AdbManager {
                     .join("platform-tools")
                     .join(ADB_EXE),
                 AdbSource::AppData,
+            );
+            push(
+                data_dir
+                    .join("Android")
+                    .join("Sdk")
+                    .join("platform-tools")
+                    .join(ADB_EXE),
+                AdbSource::Sdk,
             );
         }
 
@@ -914,11 +925,18 @@ impl AdbManager {
                     .join(ADB_EXE),
                 AdbSource::Sdk,
             );
+            push(
+                home.join("scoop").join("shims").join(ADB_EXE),
+                AdbSource::Sdk,
+            );
         }
         for fixed in [
             "/opt/android-sdk/platform-tools",
             "C:\\Android\\Sdk\\platform-tools",
             "C:\\Android\\platform-tools",
+            "C:\\platform-tools",
+            "C:\\Program Files (x86)\\Android\\android-sdk\\platform-tools",
+            "C:\\Program Files\\Android\\Android Studio\\platform-tools",
         ] {
             push(PathBuf::from(fixed).join(ADB_EXE), AdbSource::Sdk);
         }
@@ -1313,6 +1331,13 @@ impl AdbManager {
     }
 
     pub fn refresh_devices(self: &Arc<Self>) -> Vec<DeviceInfo> {
+        let needs_init = {
+            let st = self.get_status();
+            !st.busy && (st.adb_path.is_none() || !st.available)
+        };
+        if needs_init && self.ensure_server() {
+            self.start_tracking();
+        }
         if let Some(list) = self.list_devices() {
             self.apply_snapshot(list);
         }

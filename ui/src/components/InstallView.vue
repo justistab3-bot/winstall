@@ -6,7 +6,7 @@ import {
   MiuixIconButton,
   MiuixProgressIndicator,
   MiuixTabRow,
-  folmeSpring,
+  folmeSpringByResponse,
 } from 'miuix-vue';
 import { AnimatePresence, Motion } from 'motion-v';
 import {
@@ -75,7 +75,8 @@ const emit = defineEmits<{
 const deviceExpanded = ref(false);
 const splitsOpen = ref(false);
 
-const spring = folmeSpring(0.92, 0.35);
+const spring = folmeSpringByResponse(0.92, 0.25);
+const fastExit = { duration: 0.11, ease: 'easeOut' as const };
 
 const currentDevice = computed(
   () => props.devices.find((d) => d.id === props.selectedDeviceId) ?? props.devices[0] ?? null,
@@ -270,7 +271,7 @@ function isSplitPicked(entryName: string, fallback: boolean): boolean {
         key="dropzone"
         :initial="{ opacity: 0, y: 12 }"
         :animate="{ opacity: 1, y: 0 }"
-        :exit="{ opacity: 0, y: -10 }"
+        :exit="{ opacity: 0, y: -10, transition: fastExit }"
         :transition="spring"
         style="display: flex; flex-direction: column; gap: 12px; flex: 1"
       >
@@ -337,7 +338,7 @@ function isSplitPicked(entryName: string, fallback: boolean): boolean {
         key="loaded"
         :initial="{ opacity: 0, y: 12 }"
         :animate="{ opacity: 1, y: 0 }"
-        :exit="{ opacity: 0, y: -10 }"
+        :exit="{ opacity: 0, y: -10, transition: fastExit }"
         :transition="spring"
         style="display: flex; flex-direction: column; gap: 12px"
       >
@@ -493,7 +494,7 @@ function isSplitPicked(entryName: string, fallback: boolean): boolean {
             key="installing"
             :initial="{ opacity: 0, y: 10 }"
             :animate="{ opacity: 1, y: 0 }"
-            :exit="{ opacity: 0, y: -10 }"
+            :exit="{ opacity: 0, y: -10, transition: fastExit }"
             :transition="spring"
           >
             <MiuixCard class="w-card">
@@ -584,7 +585,7 @@ function isSplitPicked(entryName: string, fallback: boolean): boolean {
             key="result"
             :initial="{ opacity: 0, scale: 0.96 }"
             :animate="{ opacity: 1, scale: 1 }"
-            :exit="{ opacity: 0, scale: 0.96 }"
+            :exit="{ opacity: 0, scale: 0.96, transition: fastExit }"
             :transition="spring"
           >
             <MiuixCard class="w-card">
@@ -641,7 +642,7 @@ function isSplitPicked(entryName: string, fallback: boolean): boolean {
             key="compat"
             :initial="{ opacity: 0, y: 10 }"
             :animate="{ opacity: 1, y: 0 }"
-            :exit="{ opacity: 0, y: -8 }"
+            :exit="{ opacity: 0, y: -8, transition: fastExit }"
             :transition="spring"
             style="display: flex; flex-direction: column; gap: 12px"
           >

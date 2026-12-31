@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import {
   MiuixNavigationBar,
   MiuixSnackbarHost,
-  folmeSpring,
+  folmeSpringByResponse,
   setTheme,
   showSnackbar,
   type MiuixNavigationItem,
@@ -55,7 +55,21 @@ const settings = ref<AppSettings>({
   ...DEFAULT_SETTINGS,
   theme: isDarkDemo ? 'dark' : 'light',
 });
-const adbStatus = ref<AdbStatus>(DEMO_ADB_STATUS);
+const INITIAL_ADB_STATUS: AdbStatus = {
+  available: false,
+  adb_path: null,
+  source: null,
+  client_version: null,
+  server_version: null,
+  server_port: 5037,
+  port_conflict: false,
+  version_conflict: false,
+  busy: true,
+  last_error: null,
+  logs: [],
+};
+
+const adbStatus = ref<AdbStatus>(isTauriRuntime() ? INITIAL_ADB_STATUS : DEMO_ADB_STATUS);
 const devices = ref<DeviceInfo[]>(isTauriRuntime() ? [] : DEMO_DEVICES);
 const selectedDeviceId = ref<string | null>(
   isTauriRuntime()
@@ -122,7 +136,8 @@ const navItems: MiuixNavigationItem[] = [
 ];
 
 const tabDirection = computed(() => (navIndex.value >= prevNavIndex.value ? 1 : -1));
-const pageSpring = folmeSpring(0.95, 0.34);
+const pageSpring = folmeSpringByResponse(0.95, 0.22);
+const pageExitTransition = { duration: 0.11, ease: 'easeOut' as const };
 
 const currentDevice = computed(
   () => devices.value.find((d) => d.id === selectedDeviceId.value) ?? devices.value[0] ?? null,
@@ -142,7 +157,7 @@ const adbDotState = computed(() => {
 });
 
 const adbChipLabel = computed(() => {
-  if (adbStatus.value.busy) return '修复中';
+  if (adbStatus.value.busy) return adbStatus.value.available ? '修复中' : '检测 ADB…';
   if (!adbStatus.value.available) return '未找到 ADB';
   if (adbStatus.value.port_conflict || adbStatus.value.version_conflict) return 'ADB 异常';
   return 'ADB 就绪';
@@ -337,20 +352,12 @@ async function runAppAction(pkgName: string, action: AppAction) {
 const unlisteners: (() => void)[] = [];
 
 onMounted(async () => {
-  const init = await backend.getInitialState();
-  version.value = init.version;
-  settings.value = init.settings;
-  adbStatus.value = init.adb_status;
-  devices.value = init.devices;
-  if (init.devices.length > 0 && demoScene !== 'compat-blocked') {
-    selectedDeviceId.value = selectedDeviceId.value ?? init.devices[0].id;
-  }
-  if (init.initial_paths.length > 0) {
-    await loadPaths(init.initial_paths);
-  }
+  let receivedLiveDevices = false;
+  let receivedLiveStatus = false;
 
   unlisteners.push(
     await backend.onDevicesChanged((next) => {
+      receivedLiveDevices = true;
       devices.value = next;
       if (!next.some((d) => d.id === selectedDeviceId.value)) {
         selectedDeviceId.value = next[0]?.id ?? null;
@@ -359,6 +366,7 @@ onMounted(async () => {
   );
   unlisteners.push(
     await backend.onAdbStatusChanged((st) => {
+      receivedLiveStatus = true;
       adbStatus.value = st;
     }),
   );
@@ -378,6 +386,22 @@ onMounted(async () => {
       },
     ),
   );
+
+  const init = await backend.getInitialState();
+  version.value = init.version;
+  settings.value = init.settings;
+  if (!receivedLiveStatus) {
+    adbStatus.value = init.adb_status;
+  }
+  if (!receivedLiveDevices) {
+    devices.value = init.devices;
+    if (init.devices.length > 0 && demoScene !== 'compat-blocked') {
+      selectedDeviceId.value = selectedDeviceId.value ?? init.devices[0].id;
+    }
+  }
+  if (init.initial_paths.length > 0) {
+    await loadPaths(init.initial_paths);
+  }
 });
 
 onUnmounted(() => {
@@ -446,9 +470,9 @@ onUnmounted(() => {
       <AnimatePresence mode="wait" :initial="false">
         <Motion
           :key="navIndex"
-          :initial="{ opacity: 0, x: tabDirection * 18 }"
+          :initial="{ opacity: 0, x: tabDirection * 14 }"
           :animate="{ opacity: 1, x: 0 }"
-          :exit="{ opacity: 0, x: tabDirection * -18 }"
+          :exit="{ opacity: 0, x: tabDirection * -14, transition: pageExitTransition }"
           :transition="pageSpring"
           style="display: flex; flex-direction: column; flex: 1; min-height: 0"
         >
